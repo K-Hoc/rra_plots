@@ -129,12 +129,12 @@ df_ref <- df |>
   ) |> 
   select(-severity)
 
-df <- left_join(
-  x = df,
-  y = df_ref,
-  by = join_by(trip_n, species),
-  suffix = c("","_ref")
-)
+#df <- left_join(
+#  x = df,
+#  y = df_ref,
+#  by = join_by(trip_n, species),
+#  suffix = c("","_ref")
+#)
 
 # 4th gather out of sample test set
 df_oos <- df |> filter(
@@ -205,11 +205,16 @@ run_models <- function(y_var) {
     grad_form <- as.formula(paste(y_var, "~", paste(grad_indis, collapse = " + ")))
   } else {
     both_form <- as.formula(
-      paste(y_var, "~", paste(c(gc_indis, grad_indis, gc_ref, grad_ref), collapse = " + "))
+      #paste(y_var, "~", paste(c(gc_indis, grad_indis, gc_ref, grad_ref), collapse = " + "))
+      paste(y_var, "~", paste(c(gc_indis, grad_indis), collapse = " + "))
     )
-    gc_form <- as.formula(paste(y_var, "~", paste(c(gc_indis, gc_ref), collapse = " + ")))
+    gc_form <- as.formula(
+      #paste(y_var, "~", paste(c(gc_indis, gc_ref), collapse = " + "))
+      paste(y_var, "~", paste(c(gc_indis), collapse = " + "))
+    )
     grad_form <- as.formula(
-      paste(y_var, "~", paste(c(grad_indis, grad_ref), collapse = " + "))
+      #paste(y_var, "~", paste(c(grad_indis, grad_ref), collapse = " + "))
+      paste(y_var, "~", paste(c(grad_indis), collapse = " + "))
     )
   }
 
@@ -329,7 +334,7 @@ p1 + p2 +
   plot_annotation(tag_levels = "a") +
   plot_layout(guides = "collect") &
   theme(legend.position = "bottom")
-ggsave(filename = "output/imglab_sensitivity.png")
+ggsave(filename = "output/imglab_sensitivity_FigS7.png")
 
 ggplot(varimp_tbl,
        aes(x = reorder(variable, Overall), y = Overall)) +
@@ -351,7 +356,7 @@ ggplot(varimp_tbl,
   theme_bw() +
   ylab("Overall importance")
 ggsave(
-  filename = "output/imglab_sensitivity_varimp.png",
+  filename = "output/imglab_sensitivity_varimp_FigS8.png",
   height = 9,
   width = 6.67
 )
@@ -519,4 +524,5 @@ conf_tbl %>%
 
 results_metrics
 results_oos
-write_csv(results_oos, file = "output/imglab_sensitivity_metrics.csv")
+write_csv(results_oos, file = "output/imglab_sensitivity_metrics_oos.csv")
+write_csv(results_metrics, file = "output/imglab_sensitivity_metrics.csv")

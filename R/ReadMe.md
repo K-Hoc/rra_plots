@@ -18,6 +18,7 @@ Current recommended workflow:
 1. Run analysis.R.
 2. Set analysis_name in generate_supplement_figures.R.
 3. Run generate_supplement_figures.R to write S1-S6 into output/supplement/{analysis_name}.
+4. Run sensitivity_compl_indis.R for the sensitivity analysis into variable importance.
 
 Legacy workflow was 00_label_plausibility.R, 01_Visualize_train_val.Rmd, 02_Analysis.Rmd, 03_table_figure_creation.R.
 

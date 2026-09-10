@@ -2,10 +2,8 @@ library(tidyverse)
 library(caret)
 library(randomForest)
 
-# ============================================================
-# DATASET GENERATORS
-# ============================================================
 
+#### DATASET GENERATORS ####
 f_dataset_imglabels <- function() {
 
   f_load_and_combine(
@@ -33,10 +31,7 @@ f_dataset_imgfeatures <- function() {
 
 }
 
-# ============================================================
-# PATCH CREATION
-# ============================================================
-
+#### PATCH CREATION ####
 f_create_patch_dataset <- function(
     df,
     method = "mean",
@@ -86,17 +81,15 @@ f_create_patch_dataset <- function(
 
 }
 
-# ============================================================
-# TRAIN TEST PREPARATION
-# ============================================================
-
+#### TRAIN TEST PREPARATION ####
 f_prepare_data <- function(
     df,
     patch_method = "mean",
     split_method = "oos",
     test_fraction = 0.25,
     oos_ids = c(3, 26, 47, 64),
-    split_seed = 123
+    split_seed = 123,
+    q1 = TRUE
 ) {
   df_patch <- f_create_patch_dataset(
     df,
@@ -135,7 +128,8 @@ f_prepare_data <- function(
         dataset = df_remaining,
         train_fraction = train_fraction_remaining,
         additional_test = df_oos,
-        split_seed = split_seed
+        split_seed = split_seed,
+        q1 = q1
       )
     }
   }
@@ -145,7 +139,8 @@ f_prepare_data <- function(
     split <- f_split_dataset(
       dataset = df,
       train_fraction = (1 - test_fraction),
-      split_seed = split_seed
+      split_seed = split_seed,
+      q1 = q1
     )
   }
 
@@ -158,10 +153,7 @@ f_prepare_data <- function(
   )
 }
 
-# ============================================================
-# DISTURBANCE LABEL
-# ============================================================
-
+#### DISTURBANCE LABEL ####
 f_add_disturbance <- function(df) {
 
   df |>
@@ -177,15 +169,13 @@ f_add_disturbance <- function(df) {
 
 }
 
-# ============================================================
-# Adding reference features
-# ============================================================
-
+#### Adding reference features ####
 f_add_reference_features <- function(df) {
 
   ref_df <- df |> 
     filter(manag == "living") |> 
-    group_by(trip_n, species) |> 
+    #group_by(trip_n, species) |>
+    group_by(species) |> 
     summarise(
       across(where(is.numeric), mean, na.rm = TRUE),
       .groups = "drop"
@@ -198,7 +188,7 @@ f_add_reference_features <- function(df) {
   return_df <- left_join(
     x = df,
     y = ref_df,
-    by = c("trip_n", "species"),
+    by = join_by(species), #c("trip_n", "species"),
     suffix = c("", "_ref")
   )
 
@@ -208,10 +198,7 @@ f_add_reference_features <- function(df) {
   return(return_df)
 }
 
-# ============================================================
-# REGRESSION METRICS
-# ============================================================
-
+#### REGRESSION METRICS ####
 f_regression_metrics <- function(df) {
 
   df |>
@@ -230,10 +217,7 @@ f_regression_metrics <- function(df) {
 
 }
 
-# ============================================================
-# MAIN ANALYSIS
-# ============================================================
-
+#### MAIN ANALYSIS ####
 f_run_analysis <- function(
     dataset,
     src,
@@ -245,7 +229,7 @@ f_run_analysis <- function(
 ) {
   message("Running analysis: ", src)
 
-  # Q1 splits
+  #### Q1 splits ####
   splits <- f_prepare_data(
     df = dataset,
     patch_method = patch_method,
@@ -261,21 +245,19 @@ f_run_analysis <- function(
   # Q2 and Q3 -> adding reference columns
   ref_data <- f_add_reference_features(dataset)
   splits_ref <- f_prepare_data(
-    df = ref_data,
-    patch_method = patch_method,
-    split_method = split_method,
-    test_fraction = test_fraction,
-    split_seed = split_seed
+   df = ref_data,
+   patch_method = patch_method,
+   split_method = split_method,
+   test_fraction = test_fraction,
+   split_seed = split_seed,
+   q1 = FALSE
   )
 
   df_ref <- f_add_disturbance(splits_ref$train)
   df_oos_ref <- f_add_disturbance(splits_ref$test)
   df_patch_ref <- f_add_disturbance(splits_ref$patch)
 
-  # ==========================================================
-  # Q1
-  # ==========================================================
-
+  #### Q1 ####
   set.seed(model_seed)
 
   mQ1 <- caret::train(
@@ -310,25 +292,23 @@ f_run_analysis <- function(
       )
   ))
 
-  df_oos_ref$pred_dist <- predict(mQ1, df_oos_ref)
-  df_patch_ref$pred_dist <- predict(mQ1, df_patch_ref)
+  df_oos$pred_dist <- predict(mQ1, df_oos)
+  df_patch$pred_dist <- predict(mQ1, df_patch)
 
   q1_conf <- confusionMatrix(
-    df_oos_ref$pred_dist,
-    df_oos_ref$disturbed
+    df_oos$pred_dist,
+    df_oos$disturbed
   )
 
   q1_conf_agg <- confusionMatrix(
-    df_patch_ref$pred_dist,
-    df_patch_ref$disturbed
+    df_patch$pred_dist,
+    df_patch$disturbed
   )
 
-  # ==========================================================
-  # Q2
-  # ==========================================================
-
+  #### Q2 ####
   message("train data used for Q2: \n")
   message(str(
+    # df |>
     df_ref |>
       filter(!is.na(severity)) |>
       select(
@@ -345,6 +325,7 @@ f_run_analysis <- function(
 
   mQ2 <- caret::train(
     severity ~ .,
+    # data = df |> #df_ref |>
     data = df_ref |>
       filter(!is.na(severity)) |>
       select(
@@ -363,21 +344,33 @@ f_run_analysis <- function(
     )
   )
 
+  # run with references
   df_oos_ref$pred_sev <- predict(mQ2, df_oos_ref)
   df_patch_ref$pred_sev <- predict(mQ2, df_patch_ref)
 
   df_oos_ref$sev_err <- df_oos_ref$pred_sev - df_oos_ref$severity
   df_patch_ref$sev_err <- df_patch_ref$pred_sev - df_patch_ref$severity
 
-  Q2_metrics <- f_regression_metrics(df_oos_ref)
-  Q2_metrics_agg <- f_regression_metrics(df_patch_ref)
+  Q2_metrics <- f_regression_metrics(df_oos_ref) |>
+   mutate(r2 = max(mQ2$results$Rsquared))
+  Q2_metrics_agg <- f_regression_metrics(df_patch_ref) |>
+   mutate(r2 = R2(pred = df_patch_ref$pred_sev, obs = df_patch_ref$severity))
 
-  # ==========================================================
-  # Q3
-  # ==========================================================
+  # # without references
+  # df_oos$pred_sev <- predict(mQ2, df_oos)
+  # df_patch$pred_sev <- predict(mQ2, df_patch)
+  # df_oos$sev_err <- df_oos$pred_sev - df_oos$severity
+  # df_patch$sev_err <- df_patch$pred_sev - df_patch$severity
+  # 
+  # Q2_metrics <- f_regression_metrics(df_oos) |>
+  #   mutate(r2 = max(mQ2$results$Rsquared))
+  # Q2_metrics_agg <- f_regression_metrics(df_patch) |>
+  #   mutate(r2 = R2(pred = df_patch$pred_sev, obs = df_patch$severity))
 
+  #### Q3 ####
   message("train data used for Q3: \n")
   message(str(
+    # df |>
     df_ref |>
       select(
         -trip_n,
@@ -394,6 +387,7 @@ f_run_analysis <- function(
 
   mQ3 <- caret::train(
     R_direction ~ .,
+    # data = df |> #df_ref |>
     data = df_ref |>
       select(
         -trip_n,
@@ -412,39 +406,57 @@ f_run_analysis <- function(
     )
   )
 
+  # run with references
   df_oos_ref$R_dir_pred <- predict(mQ3, df_oos_ref)
   df_patch_ref$R_dir_pred <- predict(mQ3, df_patch_ref)
 
   q3_conf <- confusionMatrix(
-    df_oos_ref$R_dir_pred,
-    df_oos_ref$R_direction,
-    mode = "prec_recall"
+   df_oos_ref$R_dir_pred,
+   df_oos_ref$R_direction,
+   mode = "prec_recall"
   )
 
   q3_conf_agg <- confusionMatrix(
-    df_patch_ref$R_dir_pred,
-    df_patch_ref$R_direction,
-    mode = "prec_recall"
+   df_patch_ref$R_dir_pred,
+   df_patch_ref$R_direction,
+   mode = "prec_recall"
   )
 
   q3_plt_macro_f1_stats <- f_calculate_macro_f1_boot(
-      data = df_oos_ref,
-      truth_col = "R_direction",
-      pred_col = "R_dir_pred",
-      iterations = 1000
-    )
+     data = df_oos_ref,
+     truth_col = "R_direction",
+     pred_col = "R_dir_pred",
+     iterations = 1000
+   )
 
   q3_ptch_macro_f1_stats <- f_calculate_macro_f1_boot(
-      data = df_patch_ref,
-      truth_col = "R_direction",
-      pred_col = "R_dir_pred",
-      iterations = 1000
-    )
+     data = df_patch_ref,
+     truth_col = "R_direction",
+     pred_col = "R_dir_pred",
+     iterations = 1000
+   )
 
-  # ==========================================================
-  # METRIC TABLES
-  # ==========================================================
+  # # run without references
+  # df_oos$R_dir_pred <- predict(mQ3, df_oos)
+  # df_patch$R_dir_pred <- predict(mQ3, df_patch)
+  # 
+  # q3_conf <- confusionMatrix(df_oos$R_dir_pred, df_oos$R_direction, mode = "prec_recall")
+  # q3_conf_agg <- confusionMatrix(df_patch$R_dir_pred, df_patch$R_direction, mode = "prec_recall")
+  # 
+  # q3_plt_macro_f1_stats <- f_calculate_macro_f1_boot(
+  #   data = df_oos,
+  #   truth_col = "R_direction",
+  #   pred_col = "R_dir_pred",
+  #   iterations = 1000
+  # )
+  # q3_ptch_macro_f1_stats <- f_calculate_macro_f1_boot(
+  #   data = df_patch,
+  #   truth_col = "R_direction",
+  #   pred_col = "R_dir_pred",
+  #   iterations = 1000
+  # )
 
+  #### METRIC TABLES ####
   df_q1_metr <- bind_rows(
     f_confusion_to_metrics(
       conf_mat = q1_conf$table,
@@ -498,18 +510,12 @@ f_run_analysis <- function(
       q3_ptch_macro_f1_stats |> mutate(lvl = "patch", q = "q3")
     )
 
-  # ==========================================================
-  # VARIABLE IMPORTANCE
-  # ==========================================================
-
+  #### VARIABLE IMPORTANCE ####
   q1_importance <- varImp(mQ1)
   q2_importance <- varImp(mQ2)
   q3_importance <- varImp(mQ3)
 
-  # ==========================================================
-  # RETURN OBJECT
-  # ==========================================================
-
+  #### RETURN OBJECT ####
   return(
     list(
       metadata = list(
@@ -540,8 +546,8 @@ f_run_analysis <- function(
 
       data = list(
         train = df,
-        plot_test = df_oos,
-        patch_test = df_patch
+        plot_test_q1 = df_oos,
+        patch_test_q1 = df_patch
       ),
 
       predictions = list(

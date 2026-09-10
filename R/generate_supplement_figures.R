@@ -1,7 +1,4 @@
-# ============================================================
-# CREATE SUPPLEMENT FIGURES AND TABLES (S1-S6)
-# ============================================================
-
+# CREATE SUPPLEMENT FIGURES AND TABLES (S1-S6) ####
 library(tidyverse)
 library(ggpubr)
 library(patchwork)
@@ -10,18 +7,14 @@ library(gt)
 library(flextable)
 library(caret)
 
-# ============================================================
-# SETTINGS
-# ============================================================
 
+# SETTINGS ####
 setwd("/mnt/private/Paper_1/2_work/R")
 analysis_name <- Sys.getenv("ANALYSIS_NAME", unset = "labels_random_meanpatch")
 save_png_preview <- TRUE
 
-# ============================================================
-# PATHS AND HELPERS
-# ============================================================
 
+# PATHS AND HELPERS ####
 f_script_dir <- function() {
   args <- commandArgs(trailingOnly = FALSE)
   file_flag <- "--file="
@@ -58,6 +51,7 @@ f_save_plot_bundle <- function(
     plt,
     out_dir,
     stem,
+    scale = 1,
     width_mm = 45,
     height_mm = 45,
     dpi = 500,
@@ -66,6 +60,7 @@ f_save_plot_bundle <- function(
   ggsave(
     filename = file.path(out_dir, paste0(stem, ".pdf")),
     plot = plt,
+    scale = scale,
     width = width_mm,
     height = height_mm,
     units = "mm"
@@ -74,6 +69,7 @@ f_save_plot_bundle <- function(
   ggsave(
     filename = file.path(out_dir, paste0(stem, ".tiff")),
     plot = plt,
+    scale = scale,
     width = width_mm,
     height = height_mm,
     units = "mm",
@@ -84,6 +80,7 @@ f_save_plot_bundle <- function(
     ggsave(
       filename = file.path(out_dir, paste0(stem, ".png")),
       plot = plt,
+      scale = scale,
       width = width_mm,
       height = height_mm,
       units = "mm",
@@ -100,6 +97,8 @@ f_rel_change <- function(initial_value, final_value) {
   )
 }
 
+
+# Main manuscript part ####
 analysis_path <- file.path(
   script_dir,
   "output",
@@ -117,10 +116,8 @@ if (!file.exists(analysis_path)) {
   )
 }
 
-# ============================================================
-# LOAD ANALYSIS
-# ============================================================
 
+# LOAD ANALYSIS ####
 res <- readRDS(analysis_path)
 
 out_dir <- file.path(
@@ -166,10 +163,8 @@ f_assert_columns(
   "res$predictions$patch"
 )
 
-# ============================================================
-# TABLE S2&S3
-# ============================================================
 
+# TABLE S2&S3 ####
 s2_tbl <- read_csv(file = "../output/TableS2_DNNs_holdout_metrics.csv")
 s3_tbl <- read_csv(file = "../output/TableS3_DNNs_10fold_results.csv")
 
@@ -205,10 +200,8 @@ save_as_docx(
 
 message("Wrote Table S2 and S3 to: ", out_dir)
 
-# ============================================================
-# TABLE S4 (DOCX)
-# ============================================================
 
+# TABLE S4 (DOCX) ####
 trajectory_levels <- c(
   "Replacement",
   "Restructuring",
@@ -347,11 +340,9 @@ write_csv(
 
 message("Wrote Table S4 to: ", out_dir)
 
-# ============================================================
-# FIGURE S2
-# Predicted vs Observed Severity
-# ============================================================
 
+# FIGURE S2 ####
+# Predicted vs Observed Severity ####
 df_figS2 <- res$predictions$plot |>
   filter(manag != "living") |> 
   mutate(prd_sev = pred_sev)
@@ -411,11 +402,9 @@ f_save_plot_bundle(
   save_png = save_png_preview
 )
 
-# ============================================================
-# FIGURE S3
-# Observed vs Predicted Reorganization Pathways
-# ============================================================
 
+# FIGURE S3 ####
+# Observed vs Predicted Reorganization Pathways #####
 df_S3 <- res$predictions$plot |>
   rename(PrdTrd = R_dir_pred) |>
   mutate(
@@ -502,11 +491,9 @@ f_save_plot_bundle(
   save_png = save_png_preview
 )
 
-# ============================================================
-# FIGURE S4
-# Structural complexity and groundcover across forest and management
-# ============================================================
 
+# FIGURE S4 ####
+# Structural complexity and groundcover across forest and management ####
 patch_base <- res$data$patch_test
 
 indicator_grade_cols <- names(patch_base)[grepl("^grade_", names(patch_base))]
@@ -557,19 +544,18 @@ if (length(indicator_cols) > 0) {
     plt = figS4,
     out_dir = out_dir,
     stem = "FigureS4",
-    width_mm = 120,
-    height_mm = 140,
+    scale = 1.6,
+    width_mm = 100,
+    height_mm = 125,
     save_png = save_png_preview
   )
 } else {
   warning("Figure S4 skipped: no grade_/gc_ indicator columns found.")
 }
 
-# ============================================================
-# FIGURE S5
-# Relative change in indicators from living to disturbed conditions
-# ============================================================
 
+# FIGURE S5 ####
+# Relative change in indicators from living to disturbed conditions ####
 if (length(indicator_cols) > 0 && all(c("trip_n", "species", "manag") %in% names(patch_base))) {
   disturbed_df <- patch_base |>
     filter(manag != "living")
@@ -620,25 +606,27 @@ if (length(indicator_cols) > 0 && all(c("trip_n", "species", "manag") %in% names
     scale_y_continuous(limits = c(-1, 1)) +
     coord_flip() +
     facet_grid(manag ~ species) +
-    theme_pubr()
+    theme_pubr() +
+    theme(
+      axis.text.x = element_text(angle = 45, hjust = 1)
+    )
 
   f_save_plot_bundle(
     plt = figS5,
     out_dir = out_dir,
     stem = "FigureS5",
-    width_mm = 120,
-    height_mm = 140,
+    scale = 2,
+    width_mm = 80,
+    height_mm = 100,
     save_png = save_png_preview
   )
 } else {
   warning("Figure S5 skipped: required keys or indicator columns missing.")
 }
 
-# ============================================================
-# FIGURE S6
-# Image label plausibility
-# ============================================================
 
+# FIGURE S6 ####
+# Image label plausibility ####
 f_tidy_xl <- function(df) {
   corr_cols <- df |>
     select(starts_with("corrected_val_"))
@@ -780,8 +768,5 @@ if (file.exists(co_pl_file) && file.exists(gc_pl_file)) {
   )
 }
 
-# ============================================================
 # DONE
-# ============================================================
-
 message("Supplement figures and tables written to: ", out_dir)

@@ -478,7 +478,7 @@ p_gc <- ggplot(
 
 (p_grade + p_gc) + plot_layout(widths = c(1, 1), guides = "collect") & theme(legend.position = "bottom")
 ggsave(
-  filename = "output/sup_figS4.png",
+  filename = "output/sup_figS4_1.png",
   scale = 4,
   width = 600,
   height = 600,
@@ -647,7 +647,7 @@ p2 <- ggplot(
 p2
 
 ggsave(
-  filename = "output/sup_figS5.png",
+  filename = "output/sup_figS5_1.png",
   plot = p2,
   scale = 4,
   width = 600,
@@ -659,7 +659,7 @@ ggsave(
 Relative change over all variables shows, that most do not show a high relative change, that there are only a few categories from the pictures showing stronger effects. Also there are small differences visible in the strength of the change when comparing managed to unmanaged.
 
 ```{r}
-rm(l_dfPrd_diff, l_dfPrd_reldiff, dfPrd_diff, dfPrd_reldiff) # dataframe w. diff
+#rm(l_dfPrd_diff, l_dfPrd_reldiff, dfPrd_diff, dfPrd_reldiff) # dataframe w. diff
 ```
 
 # Function for spliting dataset into test and train sets
@@ -667,7 +667,7 @@ rm(l_dfPrd_diff, l_dfPrd_reldiff, dfPrd_diff, dfPrd_reldiff) # dataframe w. diff
 Later on when training machine learing models, a split into test and training set is needed to assess the models performance.
 
 ```{r}
-f_SplitIntoTestTrain <- function(dataset, part_test = 0.75, All_unique = TRUE) {
+f_SplitIntoTestTrain <- function(dataset, part_test = 0.75, All_unique = TRUE, q1 = TRUE) {
   if (All_unique == TRUE) {
     # The "simple" case, no fear of duplications
     trainIDs <- sample(
@@ -682,11 +682,17 @@ f_SplitIntoTestTrain <- function(dataset, part_test = 0.75, All_unique = TRUE) {
   } else {
     # The "dificult" case, fear of duplications in test and train set
     # Create a group_id to later split dataset according to group
-    tmp <- dataset %>%
-      group_by(triplet, manag, sub_plt) %>%
-      mutate(group_id = cur_group_id()) %>%
-      ungroup()
-    
+    if (q1) {
+      tmp <- dataset %>%
+        group_by(triplet, manag, sub_plt) %>%
+        mutate(group_id = cur_group_id()) %>%
+        ungroup()
+    } else {
+      tmp <- dataset %>%
+        group_by(triplet, manag) %>%
+        mutate(group_id = cur_group_id()) %>%
+        ungroup()
+    }    
     unique_groups <- unique(tmp$group_id)
 
     # Split unique group_id into train and test
@@ -996,7 +1002,8 @@ dfSev <- left_join(
 
 ref_df <- dfSev |> 
   filter(manag == "living") |> 
-  group_by(triplet, species) |> 
+  #group_by(triplet, species) |> 
+  group_by(species) |> 
   summarise(
     across(where(is.numeric), mean, na.rm = TRUE),
     .groups = "drop"
@@ -1006,9 +1013,28 @@ ref_df <- dfSev |>
 dfSev <- left_join(
   x = dfSev,
   y = ref_df,
-  by = join_by(triplet, species),
+  #by = join_by(triplet, species),
+  by = join_by(species),
   suffix = c("", "_ref")
 )
+
+## Find all reference columns
+#ref_cols <- grep("_ref$", names(dfSev), value = TRUE)
+## Calculate differences
+#for (ref_col in ref_cols) {
+#  base_col <- sub("_ref$", "", ref_col)
+#  if (base_col %in% names(dfSev)) {
+#    dfSev[[paste0(base_col, "_diff")]] <- dfSev[[base_col]] - dfSev[[ref_col]]
+#  }
+#}
+#
+#dfSev_diff <- dfSev |> 
+#  select(
+#    triplet, species, manag, sub_plt,
+#    ends_with("_diff"), disturbed, severity
+#  )
+#
+#dfSev <- dfSev |> select(-ends_with("_diff"))
 
 # Add reference columns from forest type to dataframe
 #dfSev <- left_join(
@@ -1038,7 +1064,8 @@ Create a model to predict the disturbance severity.
 ```{r distsev_model}
 ##### Plot lvl
 # Split into train and test set
-sev_tmp <- f_SplitIntoTestTrain(dataset = dfSev, All_unique = FALSE)
+sev_tmp <- f_SplitIntoTestTrain(dataset = dfSev, All_unique = FALSE, q1 = FALSE)
+#sev_tmp <- f_SplitIntoTestTrain(dataset = dfSev_diff, All_unique = FALSE)
 train_set <- sev_tmp[[1]]
 test_set <- sev_tmp[[2]]
 
@@ -1061,7 +1088,7 @@ test_set$prd_sev <- predict(mSevFT, test_set)
 test_set$sev_err <- test_set$prd_sev - test_set$severity
 
 # Save to file
-write_csv(x = test_set, file = "output/data_fig3.csv")
+#write_csv(x = test_set, file = "output/data_fig3_1.csv")
 
 dfsev_patch <- dfSev %>% 
   group_by(triplet, species, manag) %>% 
@@ -1074,7 +1101,7 @@ dfsev_patch$prd_sev <- predict(mSevFT, dfsev_patch)
 dfsev_patch$sev_err <- dfsev_patch$prd_sev - dfsev_patch$severity
 
 # Save to file
-write_csv(x = dfsev_patch, file = "output/data_fig3_patch.csv")
+#write_csv(x = dfsev_patch, file = "output/data_fig3_patch_1.csv")
 
 q2_metric_plot <- f_regression_metrics(test_set)
 q2_metric_patc <- f_regression_metrics(dfsev_patch)
@@ -1184,8 +1211,10 @@ dfPltLvl_ref <- left_join(
   x = dfCO %>% filter(manag == "living"),
   y = dfGC %>% filter(manag == "living") %>% select(-orient),
   by = join_by(triplet, species, manag, sub_plt)
-) %>% group_by(triplet, species, manag) %>%
-  select(-sub_plt, -orient) %>% 
+#) %>% group_by(triplet, species, manag) %>%
+) %>% group_by(species) %>%
+  #select(-sub_plt, -orient) %>% 
+  select(-sub_plt, -orient, -triplet, -manag) %>% 
   summarise(across(everything(), mean)) %>% 
   ungroup()
 
@@ -1218,8 +1247,9 @@ dfImglvl <- left_join(
 ### Sub-plot level ###
 dfSP_rPlt <- left_join(
   x = dfSPlvl,
-  y = dfPltLvl_ref %>% select(-manag),
-  by = join_by(triplet, species),
+  y = dfPltLvl_ref,# %>% select(-manag),
+  #by = join_by(triplet, species),
+  by = join_by(species),
   suffix = c("","_ref")
 )
 dfSP_rPlt$species <- as.factor(dfSP_rPlt$species)
@@ -1228,8 +1258,9 @@ dfSP_rPlt$R_direction <- as.factor(dfSP_rPlt$R_direction)
 ### Single picture level ###
 dfImg_rPlt <- left_join(
   x = dfImglvl,
-  y = dfPltLvl_ref %>% select(-manag),
-  by = join_by(triplet, species),
+  y = dfPltLvl_ref,# %>% select(-manag),
+  #by = join_by(triplet, species),
+  by = join_by(species),
   suffix = c("","_ref")
 )
 dfImg_rPlt$species <- as.factor(dfImg_rPlt$species)
@@ -1284,7 +1315,7 @@ f_predict <- function(p_model, p_data, p_actualval = NA) {
 
 ```{r}
 ##### Sub-plot level ##### (dfSP_rPlt)
-tmp <- f_SplitIntoTestTrain(dfSP_rPlt, All_unique = FALSE)
+tmp <- f_SplitIntoTestTrain(dfSP_rPlt, All_unique = FALSE, q1 = FALSE)
 tmp_train <- tmp[[1]] %>% na.omit()
 tmp_test <- tmp[[2]] %>% na.omit()
 
@@ -1313,6 +1344,8 @@ q3_confMtr_patch <- confusionMatrix(
   dfNewDat$PrdTrd,
   dfNewDat$R_direction
 )
+q3_confMtr_plot
+q3_confMtr_patch
 ```
 
 ### confusion Matrix (Table 2)
@@ -1340,13 +1373,13 @@ dfF1 <- dfF1 %>% add_row(
   set = "aggregat",
   task = "development"
 )
-write_csv(x = dfF1, file = "output/table2.csv")
+write_csv(x = dfF1, file = "output/table2_1.csv")
 dfF1
 
 levels(tmp_test$species) <- c("Beech", "Oak", "Pine", "Spruce")
 levels(dfNewDat$species) <- c("Beech", "Oak", "Pine", "Spruce")
-write_csv(x = tmp_test, file = "output/data_fig4_plot.csv")
-write_csv(x = dfNewDat, file = "output/data_fig4_patch.csv")
+write_csv(x = tmp_test, file = "output/data_fig4_plot_1.csv")
+write_csv(x = dfNewDat, file = "output/data_fig4_patch_1.csv")
 
 dftbl2 <- dfF1 |> 
   mutate(

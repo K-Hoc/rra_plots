@@ -88,8 +88,8 @@ analyses <- purrr::map(
       patch_method = cfg$patch_method,
       split_method = cfg$split_method,
       test_fraction = cfg$test_fraction,
-      model_seed = cfg$model_seed,
-      split_seed = cfg$split_seed
+      model_seed = purrr::pluck(cfg, "model_seed", .default = 161),
+      split_seed = purrr::pluck(cfg, "split_seed", .default = 123)
     )
 
   }
@@ -118,7 +118,7 @@ purrr::iwalk(
         "analyses",
         paste0(
           gsub(" ", "_", name),
-          ".rds"
+          "_ref.rds"
         )
       )
     )
@@ -142,5 +142,6 @@ all_metrics <- bind_rows(
 
 write_csv(
   all_metrics,
-  "output/analyses/all_metrics.csv"
+  "output/analyses/all_metrics_ref.csv"
 )
+message("[DONE] - Analysis has finished.")

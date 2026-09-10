@@ -695,14 +695,25 @@ f_split_dataset <- function(
     dataset,
     train_fraction = 0.75,
     additional_test = NULL,
-    split_seed = 123
+    split_seed = 123,
+    q1 = TRUE
 ) {
 
-  tmp <- dataset %>%
-    group_by(trip_n, manag, sub_plt) %>%
-    mutate(group_id = cur_group_id()) %>%
+  tmp <- dataset |> 
+    group_by(trip_n, manag, sub_plt) |> 
+    mutate(group_id = cur_group_id()) |> 
     ungroup()
-
+  #if (q1) {
+  #  tmp <- dataset %>%
+  #    group_by(trip_n, manag, sub_plt) %>%
+  #    mutate(group_id = cur_group_id()) %>%
+  #    ungroup()
+  #} else {
+  #  tmp <- dataset |>
+  #    group_by(trip_n, manag) |>
+  #    mutate(group_id = cur_group_id()) |>
+  #    ungroup()
+  #}
   unique_groups <- unique(tmp$group_id)
 
   set.seed(split_seed)
