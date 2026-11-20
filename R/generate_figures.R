@@ -141,6 +141,21 @@ for (analysis_name in analysis_names) {
     dpi = 500
   )
 
+  ggsave(
+    filename = file.path(
+      "output",
+      "figures",
+      analysis_name,
+      "Figure3_severity.png"
+    ),
+    plot = fig3,
+    scale = 3,
+    width = 90,
+    height = 45,
+    units = "mm",
+    dpi = 1000
+  )
+
 
   # FIGURE 4 - Reorganization Pathway ####
   df4plt <- res$predictions$plot |>
@@ -274,6 +289,21 @@ for (analysis_name in analysis_names) {
     height = 90,
     units = "mm",
     dpi = 500
+  )
+
+  ggsave(
+    file.path(
+      "output",
+      "figures",
+      analysis_name,
+      "Figure4_pathway.png"
+    ),
+    fig4,
+    scale = 3,
+    width = 90,
+    height = 90,
+    units = "mm",
+    dpi = 1000
   )
 
   ##############################################################

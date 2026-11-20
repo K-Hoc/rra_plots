@@ -75,7 +75,7 @@ q2 <- ggplot(data = df_q2) +
   coord_flip()
 
 # Q3 #####
-df_q3 <- df_res |> filter(q == "q3") |> select(1:8) |> na.omit()
+df_q3 <- df_res |> filter(q == "q3") |> select(1:8, `Balanced Accuracy`) |> na.omit()
 
 # Q3 plot #####
 q3 <- ggplot(data = df_q3) +
@@ -83,7 +83,7 @@ q3 <- ggplot(data = df_q3) +
     aes(
       x = class,
       #y = F1,
-      y = ``
+      y = `Balanced Accuracy`,
       fill = patch_method
     ),
     position = "dodge"

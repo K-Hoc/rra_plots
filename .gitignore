@@ -12,6 +12,7 @@ __pychache__/
 output/
 tmp/
 .*
+Figure_svgs/*
 
 # Ignores from R subdirectory
 R/old_code/
@@ -23,8 +24,9 @@ R/*.html
 R/images/
 R/data_franconia/
 
-# non relevant notebooks
+# non relevant notebooks and files
 notebooks/Plotting_OOS_pred_gt.ipynb
 notebooks/Visualizing_activations.ipynb
 .Rproj.user
 .positai
+expand_gc_labels.py
