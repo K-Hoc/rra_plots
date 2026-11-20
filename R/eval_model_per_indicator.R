@@ -302,12 +302,12 @@ error_plot <- ggplot2::ggplot(
 gc_metrics <- results |>
   dplyr::filter(metric_type == "regression") |>
   dplyr::select(
-    model, indicator, MSE, RMSE, KL_divergence, MRE
+    Model = model, Indicator = indicator, KL_divergence, MRE, MSE, RMSE
   )
 compl_metrics <- results |>
   dplyr::filter(metric_type == "classification") |>
   dplyr::select(
-    model, indicator, RMSE, MRE, accuracy
+    Model = model, Indicator = indicator, MRE, RMSE, Accuracy = accuracy
   )
 
 # RMSE versus MAE shows whether model errors contain larger outliers.
@@ -316,7 +316,7 @@ gc_metrics_table <- flextable::flextable(gc_metrics) |>
   flextable::theme_booktabs() |>
   flextable::color(i = seq(2, nrow(gc_metrics), 2), color = "black", part = "body") |>
   flextable::bg(i = seq(2, nrow(gc_metrics), 2), bg = "#f9f9f9", part = "body") |>
-  flextable::hline(i = c(9, 18, 27, 36, 45, 54, 63, 72, 81)) |>
+  flextable::hline(i = c(10, 20, 30, 40, 50, 60, 70, 80, 90)) |>
   flextable::autofit() |>
   flextable::align(align = "center", part = "all") |>
   flextable::bold(part = "header")
@@ -327,7 +327,7 @@ compl_metrics_table <- flextable::flextable(compl_metrics) |>
   flextable::theme_booktabs() |>
   flextable::color(i = seq(2, nrow(compl_metrics), 2), color = "black", part = "body") |>
   flextable::bg(i = seq(2, nrow(compl_metrics), 2), bg = "#f9f9f9", part = "body") |>
-  flextable::hline(i = c(10, 20, 30, 40, 50, 60, 70, 80, 90)) |>
+  flextable::hline(i = c(9, 18, 27, 36, 45, 54, 63, 72, 81)) |>
   flextable::autofit() |>
   flextable::align(align = "center", part = "all") |>
   flextable::bold(part = "header")
@@ -351,4 +351,11 @@ flextable::save_as_docx(
 flextable::save_as_docx(
   compl_metrics_table,
   path = file.path(output_dir, "complexity_indicator_model_perf.docx")
+)
+ggsave(
+  filename = file.path(output_dir, "rmse_indicators_models.png"),
+  plot = rmse_plot,
+  width = 12,
+  height = 15,
+  scale = 1
 )

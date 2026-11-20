@@ -48,14 +48,14 @@ f_assert_columns <- function(df, required_cols, df_name) {
 }
 
 f_save_plot_bundle <- function(
-    plt,
-    out_dir,
-    stem,
-    scale = 1,
-    width_mm = 45,
-    height_mm = 45,
-    dpi = 500,
-    save_png = TRUE
+  plt,
+  out_dir,
+  stem,
+  scale = 1,
+  width_mm = 45,
+  height_mm = 45,
+  dpi = 500,
+  save_png = TRUE
 ) {
   ggsave(
     filename = file.path(out_dir, paste0(stem, ".pdf")),
@@ -168,25 +168,28 @@ f_assert_columns(
 s2_tbl <- read_csv(file = "../output/TableS2_DNNs_holdout_metrics.csv")
 s3_tbl <- read_csv(file = "../output/TableS3_DNNs_10fold_results.csv")
 
-tbl_s2 <- s2_tbl |> 
-  flextable() |> 
-  theme_booktabs() |> 
-  flextable::color(i = seq(2, nrow(s2_tbl), 2), color = "black", part = "body") |> 
-  flextable::bg(i = seq(2, nrow(s2_tbl), 2), bg = "#F9F9F9", part = "body") |> 
-  flextable::align(align = "center", part = "all") |> 
-  flextable::hline(i = c(5,9,10,15,19)) |> 
-  flextable::autofit() |> 
-  flextable::bold(part = "header") |> 
+s2_tbl |> select(Model, Type, `KL Divergence`, MRE, MSE, RMSE, Accuracy)
+s3_tbl |> select(Model, Type, `KL Divergence`, MRE, MSE, RMSE, Accuracy)
+
+tbl_s2 <- s2_tbl |>
+  flextable() |>
+  theme_booktabs() |>
+  flextable::color(i = seq(2, nrow(s2_tbl), 2), color = "black", part = "body") |>
+  flextable::bg(i = seq(2, nrow(s2_tbl), 2), bg = "#F9F9F9", part = "body") |>
+  flextable::align(align = "center", part = "all") |>
+  flextable::hline(i = c(5, 9, 10, 15, 19)) |>
+  flextable::autofit() |>
+  flextable::bold(part = "header") |>
   flextable::fit_to_width(max_width = 6.5)
 tbl_s3 <- s3_tbl |>
-  flextable() |> 
-  theme_booktabs() |> 
-  flextable::color(i = seq(2, nrow(s3_tbl), 2), color = "black", part = "body") |> 
-  flextable::bg(i = seq(2, nrow(s3_tbl), 2), bg = "#F9F9F9", part = "body") |> 
-  flextable::hline(i = c(5,9,10,15,19)) |> 
-  flextable::align(align = "center", part = "all") |> 
-  flextable::autofit() |> 
-  flextable::bold(part = "header") |> 
+  flextable() |>
+  theme_booktabs() |>
+  flextable::color(i = seq(2, nrow(s3_tbl), 2), color = "black", part = "body") |>
+  flextable::bg(i = seq(2, nrow(s3_tbl), 2), bg = "#F9F9F9", part = "body") |>
+  flextable::hline(i = c(5, 9, 10, 15, 19)) |>
+  flextable::align(align = "center", part = "all") |>
+  flextable::autofit() |>
+  flextable::bold(part = "header") |>
   flextable::fit_to_width(max_width = 6.5)
 
 save_as_docx(
@@ -325,7 +328,7 @@ ft_s4 <- s4_tbl |>
   theme_booktabs() |>
   flextable::align(align = "center", part = "all") |>
   flextable::autofit() |>
-  flextable::bold(part = "header") |> 
+  flextable::bold(part = "header") |>
   flextable::fit_to_width(max_width = 6.5) # fit to word page width
 
 flextable::save_as_docx(
@@ -344,11 +347,11 @@ message("Wrote Table S4 to: ", out_dir)
 # FIGURE S2 ####
 # Predicted vs Observed Severity ####
 df_figS2 <- res$predictions$plot |>
-  filter(manag != "living") |> 
+  filter(manag != "living") |>
   mutate(prd_sev = pred_sev)
 
 df_figS2_patch <- res$predictions$patch |>
-  filter(manag != "living") |> 
+  filter(manag != "living") |>
   mutate(prd_sev = pred_sev)
 
 f_figS2_plot <- function(data, lvl) {
@@ -418,7 +421,7 @@ df_S3_patch <- res$predictions$patch |>
   mutate(
     R_direction = factor(R_direction, levels = trajectory_levels),
     PrdTrd = factor(PrdTrd, levels = trajectory_levels)
-  ) |> 
+  ) |>
   filter(manag != "living")
 
 f_figS3_plot <- function(data, lvl) {
