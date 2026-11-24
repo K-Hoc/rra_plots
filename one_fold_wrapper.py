@@ -46,6 +46,11 @@ output_dir = args.output
 print("gc: ", o_gc)
 
 df = pd.read_csv(csv_file)
+
+if not o_gc:
+    grade_cols = df.columns[df.columns.str.startswith("grade")]
+    df[grade_cols] = np.floor(df[grade_cols] + 0.5)
+
 start = 0 if o_gc else 1
 end = 10 if o_gc else None
 print(f"Using columns {start} to {end} for classification.")

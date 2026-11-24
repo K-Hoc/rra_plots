@@ -37,6 +37,8 @@ python one_fold_wrapper.py -m CNB -c ../1_dataRaw/paths_and_labels.csv -o "$GC_D
 python one_fold_wrapper.py -m CNL -c ../1_dataRaw/paths_and_labels.csv -o "$GC_DIR" -g True
 python one_fold_wrapper.py -m CNXL -c ../1_dataRaw/paths_and_labels.csv -o "$GC_DIR" -g True
 
+echo "Running COMPLEXITY training..."
+
 # Complexity
 python one_fold_wrapper.py -m B0 -c ../1_dataRaw/compl_cleaned.csv -o "$CO_DIR"
 python one_fold_wrapper.py -m B2 -c ../1_dataRaw/compl_cleaned.csv -o "$CO_DIR"

@@ -30,3 +30,4 @@ notebooks/Visualizing_activations.ipynb
 .Rproj.user
 .positai
 expand_gc_labels.py
+display_labels_and_imgs.py

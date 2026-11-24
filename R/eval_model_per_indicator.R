@@ -140,6 +140,12 @@ evaluate <- function(data, indicator, model_name, model_file) {
     keep <- complete.cases(truth, prediction)
     truth <- truth[keep]
     prediction <- prediction[keep]
+
+    # Complexity indicators are discrete/ordinal; making sure they are by rounding
+    if (indicator == "complexity") {
+      truth <- round(truth)
+    }
+
     if (!length(truth)) {
       return(NULL)
     }
@@ -319,7 +325,8 @@ gc_metrics_table <- flextable::flextable(gc_metrics) |>
   flextable::hline(i = c(10, 20, 30, 40, 50, 60, 70, 80, 90)) |>
   flextable::autofit() |>
   flextable::align(align = "center", part = "all") |>
-  flextable::bold(part = "header")
+  flextable::bold(part = "header") |>
+  flextable::fit_to_width(max_width = 6.5)
 gc_metrics_table
 
 compl_metrics_table <- flextable::flextable(compl_metrics) |>
@@ -330,7 +337,8 @@ compl_metrics_table <- flextable::flextable(compl_metrics) |>
   flextable::hline(i = c(9, 18, 27, 36, 45, 54, 63, 72, 81)) |>
   flextable::autofit() |>
   flextable::align(align = "center", part = "all") |>
-  flextable::bold(part = "header")
+  flextable::bold(part = "header") |>
+  flextable::fit_to_width(max_width = 6.5)
 compl_metrics_table
 
 ## Plots

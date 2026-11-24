@@ -505,8 +505,8 @@ cv_df <- cv_df %>% select(
   `KL Divergence` = kullback_leibler_divergence,
   MRE = mean_relative_error,
   MSE = mean_squared_error,
-  Accuracy = accuracy,
-  RMSE
+  RMSE,
+  Accuracy = accuracy
 )
 write_csv(cv_df, "output/TableS3_DNNs_10fold_results.csv")
 ft <- cv_df %>% 
@@ -598,7 +598,13 @@ dftst <- bind_rows(
   select(-Loss)
 
 dftst <- dftst %>% select(
-  Model, Type, `KL Divergence` = `KL-divergence`, MRE, MSE, Accuracy, RMSE
+  Model,
+  Type,
+  `KL Divergence` = `KL-divergence`,
+  MRE,
+  MSE,
+  RMSE,
+  Accuracy
 )
 dftst <- dftst %>% 
   mutate(
