@@ -1,45 +1,96 @@
 # A computer vision-based assessment of post-disturbance forest resilience
 
-## Overview
+This repository contains the code and analysis for assessing forest-plot images after disturbance. Pretrained convolutional neural networks are trained to estimate groundcover indicators and the complexity of the surrounding vegetation. Their predictions are used in downstream analyses of vegetation trajectories and forest resilience.
 
-**Project:** Rapid assessment of post-disturbance plot images using pretrained deep neural networks (DNNs)
+## Repository contents
 
-This repository contains code, notebooks and analysis used to train and evaluate pretrained convolutional neural networks for multi-label classification of GoPro images taken at recently disturbed forest plots. The trained model outputs are further used to model and predict post-disturbance vegetation trajectories.
+- `one_fold_wrapper.py`, `train_one_fold.py`, and `model_zoo.py` — cross-validation and final model training
+- `predict.py` and `post_train_predict_script.py` — predictions and export of training and evaluation results
+- `1_train_all_models.sh`, `2_run_predictions.sh`, and `3_post_train.sh` — batch orchestration scripts
+- `preprocess.py` — image loading, preprocessing, augmentation, and label utilities
+- `gather_images.py` and `extract_image_features.py` — image-list generation and handcrafted image-feature extraction
+- `notebooks/` — workflow and activation-analysis notebooks
+- `R/` — statistical analyses and figure-generation scripts
 
-## Abstract (short)
+## Requirements and environment
 
-We trained and compared multiple pretrained DNN architectures to (1) classify plot-level imagery (groundcover and surrounding-plot complexity) and (2) generate per-image and per-plot prediction arrays used in downstream trajectory analysis (disturbance detection, severity, development pathway). This repository reproduces the code and analysis used in the accompanying manuscript; data access and usage instructions are provided below.
-
-## Citation
-
-Please cite the paper associated with this repository when using the code or results.
-
-## Key contents
-
-- Script for image path gathering: `gather_images.py`
-- Script for image feature extraction: `extract_image_features.py`
-- Training and orchestration scripts: `1_train_all_models.sh`, `train_one_fold.py`, `one_fold_wrapper.py`
-- Prediction and post-processing: `2_run_predictions.sh`, `predict.py`, `post_train_predict_script.py`, `npy_to_csv.py`
-- Preprocessing and model definitions: `preprocess.py`, `model_zoo.py`, `GradCAM.py`
-- Notebooks: `notebooks/AI_Workflow.ipynb`, `notebooks/Visualizing_activations.ipynb`, and others for exploration and plotting
-- R analysis: all downstream statistical analysis and plotting in the `R/` folder
-- Output: trained checkpoints, metrics, and exported prediction arrays in `output/` (per-model subfolders)
-
-## Quick start (recommended)
-
-1) Create the conda environment (Anaconda / Miniconda; tested with Python 3.11). If `rra_plot.yml` exists in this repository, use it; otherwise adapt your environment to match dependency versions noted in notebooks.
+The supplied Conda environment uses Python 3.11 and includes TensorFlow, Keras, and the project's Python dependencies.
 
 ```bash
-conda env create -f rra_plot.yml
-conda activate rra_plot
+conda env create -f environment.yml
+conda activate rra_plot_3.11
 ```
 
-2) User gather images to save paths to the image data (change paths in the script)
+`environment.yml` was exported from a particular machine and contains a machine-specific Conda prefix. If Conda tries to use that path, remove the `prefix:` line from the file before creating the environment.
+
+Training benefits from a compatible NVIDIA GPU, but the batch shell scripts are configured for the original machine: they activate a named environment, select a GPU, and change to a fixed project directory. Update those settings before using the scripts elsewhere, or run the Python commands below from the repository root.
+
+## Data
+
+Training scripts expect CSV files with an `image_path` column and label columns whose names begin with `gc` for groundcover or `grade` for vegetation complexity. The training scripts in `1_train_all_models.sh` refer to:
+
+- `../1_dataRaw/paths_and_labels.csv` — groundcover labels
+- `../1_dataRaw/compl_cleaned.csv` — complexity labels
+
+Update these paths or supply your own compatible CSV files. Each image path must resolve to an available image. The training wrapper reserves images whose paths contain `03_spruce`, `26_beech`, `47_oak`, or `64_pine` for its held-out test set.
+
+Prediction also requires a newline-separated `matched_images.txt` in the current working directory. Paths in this list should identify the images to predict. `predict.py` uses filenames ending in `P.jpg` for groundcover and filenames not ending in `P.jpg` for complexity. The included `gather_images.py` has example paths and a filename pattern in its `__main__` block; edit those values to fit your data before running it.
+
+## Workflow
+
+### Train a model
+
+Run one model from the repository root. Replace the CSV path with the appropriate label file:
+
 ```bash
-python gather_images.py
+# Groundcover
+python one_fold_wrapper.py --model B0 \
+  --csv ../1_dataRaw/paths_and_labels.csv \
+  --output output/groundcover --ground True
+
+# Vegetation complexity
+python one_fold_wrapper.py --model B0 \
+  --csv ../1_dataRaw/compl_cleaned.csv \
+  --output output/complexity
 ```
 
-3) Optionally extract simple image features from a CSV or plain image list file (`matched_images.txt`):
+Available model selectors are `B0`, `B2`, `B4`, `B5`, `B7`, `XCEPTION`, `CNT`, `CNS`, `CNB`, `CNL`, and `CNXL`. Training performs 10-fold cross-validation and then fits a final model. Results are saved under the output directory in a model-specific, timestamped folder.
+
+To run the repository's full set of groundcover and complexity models, first update the paths and environment settings in `1_train_all_models.sh`, then run:
+
+```bash
+bash 1_train_all_models.sh
+```
+
+### Predict and post-process
+
+After training, identify the timestamped model output directory and ensure `matched_images.txt` is available:
+
+```bash
+# Groundcover
+python predict.py --model B0 \
+  --output output/groundcover/efficientnetb0/<timestamp> \
+  --groundcover True
+
+# Complexity
+python predict.py --model B0 \
+  --output output/complexity/efficientnetb0/<timestamp>
+```
+
+Predictions are written to `predictions.csv` in the model output directory. To export training history and saved evaluation arrays, run:
+
+```bash
+python post_train_predict_script.py --model B0 \
+  --output output/groundcover/efficientnetb0/<timestamp> \
+  --groundcover True
+```
+
+Omit `--groundcover True` for complexity models. The corresponding batch scripts, `2_run_predictions.sh` and `3_post_train.sh`, use the latest timestamped run for each model and have the same machine-specific path settings as the training script.
+
+### Extract image features (optional)
+
+The feature extractor accepts a CSV containing an `image_path` column or a plain-text image list:
+
 ```bash
 python extract_image_features.py \
   --input-csv matched_images.txt \
@@ -47,87 +98,24 @@ python extract_image_features.py \
   --skip-missing
 ```
 
-4) Train all models (Git Bash or WSL recommended on Windows):
+Use `--image-root PATH` to prepend a directory to relative image paths. Features include color statistics, texture, entropy, edge, contour, and shape measures.
 
-```bash
-./1_train_all_models.sh
-```
+### Run the R analyses
 
-4) Run predictions for trained models:
+The downstream analyses and figure scripts are in `R/`. See [R/ReadMe.md](R/ReadMe.md) for the current recommended R workflow and the roles of the analysis scripts.
 
-```bash
-./2_run_predictions.sh
-```
+## Outputs
 
-5) Run post-processing to create summary metrics and CSV exports:
+Each training run creates a timestamped model directory containing the saved Keras model, training history, cross-validation results, and validation/test prediction arrays. Prediction writes `predictions.csv`; post-processing creates CSV exports and a training-metrics plot in that model directory. Generated model outputs are not included in the repository.
 
-```bash
-./3_post_train.sh
-```
+## Citation
 
-Refer to each script's docstring or `--help` for full CLI arguments. 
-After predictions are available, the analysis found in the R directory can be used.
+If you use this code or its results, cite the associated work:
 
-## Directory layout
+> Hochholzer, K., Potterf, M., Reuss, M., Seidl, R., & Rammer, W. *A computer vision-based assessment of post-disturbance forests*.
 
-- `1_dataRaw/` — labels and metadata (not included in this repository; see Data Availability)
-- `output/` — trained models, checkpoints, per-model metrics, and exported predictions (not included in this repository, will be created during model training and predictions)
-- `notebooks/` — interactive notebooks used during development and analysis (optional, if wanting to understand certain aspects in more detail)
-- `R/` — R scripts and artifacts for downstream analysis and figure generation (usefull after training and prediction runs)
-- `*.py` — training, prediction, preprocessing, and helper scripts
-- `*.sh` — orchestration scripts for batch runs
+## License and acknowledgements
 
-## Data formats and required inputs
+This repository is released under the Creative Commons Attribution 4.0 International license; see [LICENSE](LICENSE).
 
-- Raw images: jpg/JPG in `1_dataRaw/` (organization: per-patch folders referenced in CSVs)
-- Labels: CSV files that map image paths to labels
-- Model outputs: NumPy `.npy` files with logits/probabilities
-- Checkpoints: saved in `output/<model>/<timestamp>/` (framework-specific checkpoint files)
-
-## Reproducibility
-
-- Recreate the environment with `rra_plot.yml` and install any missing dependencies.
-- Ensure `1_dataRaw/` is placed at repository root and matches the structure expected by `preprocess.py`.
-- Run a single-fold training to verify everything works before executing the full `1_train_all_models.sh` flow.
-
-Example quick smoke test to run after environment setup (user must provide at least one image and minimal CSV):
-
-```bash
-python predict.py -m model_abreviation -o path/to/sample_checkpoint.ckpt
-python post_train_predict_script.py -m model_abreviation -o path/to/model/location
-```
-
-## Outputs and interpretation
-
-Model outputs and analysis artifacts are organized under `output/` by model name and timestamp. Typical contents of a model run folder:
-
-- `checkpoints/` — saved model weights
-- `predictions.csv` — per-image logits/probabilities
-- `figures/` — plots used in analyses and the paper
-
-## Notebooks and analysis
-
-- `notebooks/AI_Workflow.ipynb` — Guides through the training, prediction and post-prediction process.
-- `notebooks/Visualizing_activations.ipynb` — visualization of model activations and Grad-CAM outputs
-- R scripts in `R/` perform statistical analyses and generate figures for the manuscript.
-
-## Data Availability
-
-The raw `1_dataRaw/` used in the analyses is not included in this repository. Access to the data is restricted and available on request. Contact the corresponding author listed in the published paper.
-
-## License
-
-This repository is released under the Creative Commons Attribution 4.0 International (CC BY 4.0) license. See the `LICENSE` file for details.
-
-## Contributing
-
-- Please open issues for reproducibility problems or bugs.
-- Use pull requests for code changes and include minimal tests where applicable.
-
-## Acknowledgements
-
-The study this repository belongs to the [FutureForest.ai](https://future-forest.eu/) project, funded by the German Federal Ministry for the Environment, Climate Action, Nature Conservation and Nuclear Safety (67KI21002A). Thanks to field teams for image collection and to collaborators who provided feedback during development.
-
-## Contact
-
-For questions about reproducing analyses, requesting data, or other inquiries, open an issue or contact the authors listed in the paper.
+The study is part of the [FutureForest.ai](https://future-forest.eu/) project, funded by the German Federal Ministry for the Environment, Climate Action, Nature Conservation and Nuclear Safety (67KI21002A). Thanks to the field teams for image collection and to the collaborators who provided feedback during development.
