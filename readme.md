@@ -112,7 +112,7 @@ Each training run creates a timestamped model directory containing the saved Ker
 
 If you use this code or its results, cite the associated work:
 
-> Hochholzer, K., Potterf, M., Reuss, M., Seidl, R., & Rammer, W. *A computer vision-based assessment of post-disturbance forests*.
+> Hochholzer, K., Potterf, M., Reuss, M., Seidl, R., & Rammer, W. (2026). A computer vision-based assessment of post-disturbance forests. Ecological Informatics, https://doi.org/10.1016/j.ecoinf.2026.104213
 
 ## License and acknowledgements
 
